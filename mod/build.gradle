@@ -4,6 +4,23 @@ plugins {
     id 'maven-publish'
 }
 
+// Load optional CI-resolved upstream BTW CE 3.1.1 Maven/mappings coordinates if present
+def ciProps = new Properties()
+def ciPropsFile = file('ci-resolved.properties')
+if (ciPropsFile.exists()) {
+    ciPropsFile.withInputStream { ciProps.load(it) }
+}
+
+def propOr = { String key, String fallback ->
+    if (ciProps.containsKey(key) && ciProps.getProperty(key)?.trim()) {
+        return ciProps.getProperty(key).trim()
+    }
+    if (project.hasProperty(key) && project.property(key)?.toString()?.trim()) {
+        return project.property(key).toString().trim()
+    }
+    return fallback
+}
+
 version = project.mod_version
 group = project.maven_group
 
@@ -24,6 +41,15 @@ repositories {
         name = 'JitPack'
         url = 'https://jitpack.io'
     }
+    def extraUrls = propOr('extra_maven_urls', '')
+    if (!extraUrls.isEmpty()) {
+        extraUrls.split(',').each { rawUrl ->
+            def u = rawUrl.trim()
+            if (u.startsWith('http://') || u.startsWith('https://')) {
+                maven { url = u }
+            }
+        }
+    }
     mavenCentral()
 }
 
@@ -35,16 +61,30 @@ loom {
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    def mcVer = propOr('minecraft_version', '1.6.4')
+    def loaderVer = propOr('loader_version', '0.16.10')
+    def mappingsNotation = propOr('mappings_notation', '')
+    def btwNotation = propOr('btw_notation', '')
 
-    // Better Than Wolves CE 3.1.1 MCP mappings (net.minecraft.src.*)
-    mappings "com.github.BTW-Community:BTW-Public:${project.btw_mappings_version}:mappings@zip"
+    minecraft "com.mojang:minecraft:${mcVer}"
+
+    if (!mappingsNotation.isEmpty()) {
+        logger.lifecycle("Using resolved mappings: ${mappingsNotation}")
+        mappings mappingsNotation
+    } else {
+        // Fallback to Legacy Fabric 1.6.4 Yarn if no custom MCP mappings were supplied
+        logger.lifecycle("Using Legacy Fabric Yarn 1.6.4 mappings")
+        mappings legacy.yarn(mcVer, '538')
+    }
 
     // Legacy Fabric Loader
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc:fabric-loader:${loaderVer}"
 
-    // Better Than Wolves Community Edition 3.1.1 (compile & dev runtime compatibility)
-    modImplementation "com.github.BTW-Community:BTW-Public:${project.btw_version}"
+    // Optional Better Than Wolves CE 3.1.1 compile dependency when resolved
+    if (!btwNotation.isEmpty()) {
+        logger.lifecycle("Using resolved BTW CE dependency: ${btwNotation}")
+        modImplementation btwNotation
+    }
 }
 
 java {
@@ -88,6 +128,7 @@ tasks.register('inspectBytecode') {
             logger.warn('Could not locate remapped Minecraft jar on compileClasspath.')
             return
         }
+        logger.lifecycle("Inspecting remapped Minecraft JAR: ${mcJar.name}")
         def targets = [
             'net.minecraft.src.GameSettings',
             'net.minecraft.src.KeyBinding',

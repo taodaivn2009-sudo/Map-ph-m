@@ -29,6 +29,129 @@ jobs:
             exit 1
           fi
 
+      - name: Resolve upstream BTW CE 3.1.1 Gradle & mappings coordinates
+        working-directory: ${{ steps.detect.outputs.dir }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - << 'PY'
+          import json, os, re, urllib.request
+
+          token = os.environ.get("GITHUB_TOKEN", "")
+          headers = {"User-Agent": "modern-controls-ci", "Accept": "application/vnd.github+json"}
+          if token:
+              headers["Authorization"] = f"Bearer {token}"
+
+          def fetch(url):
+              req = urllib.request.Request(url, headers=headers)
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  return resp.read().decode("utf-8", errors="replace")
+
+          def fetch_json(url):
+              return json.loads(fetch(url))
+
+          def fetch_repo_file(owner, repo, branch, path):
+              url = f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{path}"
+              try:
+                  return fetch(url)
+              except Exception:
+                  return None
+
+          repos = []
+          try:
+              repos = fetch_json("https://api.github.com/orgs/BTW-Community/repos?per_page=100&sort=updated")
+              print("=== BTW-Community repositories ===")
+              for r in repos:
+                  print(f" - {r['name']} (default_branch={r.get('default_branch')}) : {r.get('description') or ''}")
+          except Exception as e:
+              print(f"WARN: Failed to list BTW-Community repos: {e}")
+
+          # Inspect candidate addon template / BTW-Public repos
+          candidates = []
+          for r in repos:
+              name = r["name"]
+              low = name.lower()
+              if any(k in low for k in ["example", "template", "addon", "btw-public", "btw-ce", "mapping"]):
+                  candidates.append((name, r.get("default_branch", "main")))
+          # Prioritize example/template/addon repos first, then BTW-Public
+          candidates.sort(key=lambda x: (0 if ("example" in x[0].lower() or "template" in x[0].lower()) else (1 if "btw-public" in x[0].lower() else 2), x[0]))
+
+          extra_mavens = []
+          mappings_notation = ""
+          btw_notation = ""
+
+          for repo_name, branch in candidates[:6]:
+              bg = fetch_repo_file("BTW-Community", repo_name, branch, "build.gradle")
+              gp = fetch_repo_file("BTW-Community", repo_name, branch, "gradle.properties")
+              sg = fetch_repo_file("BTW-Community", repo_name, branch, "settings.gradle")
+              if not bg:
+                  continue
+              print(f"\n=== Upstream BTW-Community/{repo_name} ({branch}) ===")
+              if gp:
+                  print("--- gradle.properties ---")
+                  print(gp[:1500])
+              if sg:
+                  print("--- settings.gradle ---")
+                  print(sg[:1000])
+              print("--- build.gradle ---")
+              print(bg[:2500])
+
+              props = {}
+              if gp:
+                  for line in gp.splitlines():
+                      line = line.strip()
+                      if line and not line.startswith("#") and "=" in line:
+                          k, v = line.split("=", 1)
+                          props[k.strip()] = v.strip()
+
+              def expand(s):
+                  def repl(m):
+                      key = m.group(1).replace("project.", "")
+                      return props.get(key, m.group(0))
+                  return re.sub(r"\$\{([^}]+)\}", repl, s)
+
+              for m in re.finditer(r"https?://[^\s'\"\)]+", bg + "\n" + (sg or "")):
+                  u = m.group(0).rstrip("/")
+                  if any(h in u for h in ["maven", "repo", "jitpack", "modrinth", "cursemaven", "btw"]):
+                      if u not in extra_mavens:
+                          extra_mavens.append(u)
+
+              if not mappings_notation:
+                  mm = re.search(r"mappings\s+['\"]([^'\"]+)['\"]", bg)
+                  if mm:
+                      cand = expand(mm.group(1))
+                      if "${" not in cand and ":" in cand:
+                          mappings_notation = cand
+
+              if not btw_notation and ("example" in repo_name.lower() or "template" in repo_name.lower()):
+                  for bm in re.finditer(r"(?:modImplementation|modApi|implementation)\s+['\"]([^'\"]*(?:btw|BTW)[^'\"]*)['\"]", bg):
+                      cand = expand(bm.group(1))
+                      if "${" not in cand and ":" in cand:
+                          btw_notation = cand
+                          break
+
+          # Also inspect BTW-Public tags/releases for exact 3.1.1 tag name
+          try:
+              rels = fetch_json("https://api.github.com/repos/BTW-Community/BTW-Public/releases?per_page=10")
+              print("\n=== BTW-Public recent releases ===")
+              for rel in rels:
+                  print(f" - tag={rel.get('tag_name')} name={rel.get('name')}")
+          except Exception as e:
+              print(f"WARN: Failed to inspect BTW-Public releases: {e}")
+
+          with open("ci-resolved.properties", "w", encoding="utf-8") as f:
+              if extra_mavens:
+                  f.write("extra_maven_urls=" + ",".join(extra_mavens) + "\n")
+              if mappings_notation:
+                  f.write(f"mappings_notation={mappings_notation}\n")
+              if btw_notation:
+                  f.write(f"btw_notation={btw_notation}\n")
+
+          print("\n=== Generated ci-resolved.properties ===")
+          with open("ci-resolved.properties", "r", encoding="utf-8") as f:
+              print(f.read() or "(empty)")
+          PY
+
       - name: Set up JDK 17 (Temurin)
         uses: actions/setup-java@v4
         with:
@@ -48,18 +171,6 @@ jobs:
       - name: Build mod JAR and verify refmap
         working-directory: ${{ steps.detect.outputs.dir }}
         run: gradle build --no-daemon --stacktrace
-
-      - name: Diagnostic upstream BTW CE Gradle config (on failure only)
-        if: failure()
-        run: |
-          echo "=== BTW-Addon-Example build.gradle ==="
-          curl -fsSL https://raw.githubusercontent.com/BTW-Community/BTW-Addon-Example/main/build.gradle || \
-          curl -fsSL https://raw.githubusercontent.com/BTW-Community/BTW-Addon-Example/master/build.gradle || true
-          echo "=== BTW-Addon-Example gradle.properties ==="
-          curl -fsSL https://raw.githubusercontent.com/BTW-Community/BTW-Addon-Example/main/gradle.properties || \
-          curl -fsSL https://raw.githubusercontent.com/BTW-Community/BTW-Addon-Example/master/gradle.properties || true
-          echo "=== BTW-Public latest releases ==="
-          curl -fsSL "https://api.github.com/repos/BTW-Community/BTW-Public/releases?per_page=5" | grep -E '"tag_name"|"name"' || true
 
       - name: Locate built JAR and verify moderncontrols.refmap.json
         id: verify_jar
