@@ -89,7 +89,7 @@ export default function App() {
   const handleDownloadZip = useCallback(() => {
     const zipBytes = buildZipArchive(
       MOD_PROJECT_FILES.map((f) => ({
-        path: `modern-controls-1.6.4-btw/${f.path}`,
+        path: f.path,
         content: f.content,
       })),
     );

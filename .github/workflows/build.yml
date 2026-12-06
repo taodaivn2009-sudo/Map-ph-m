@@ -1,0 +1,95 @@
+name: Build & Release Modern Controls UI (MC 1.6.4 BTW CE 3.1.1)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build JAR & Create Release (JDK 17)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect Gradle mod directory
+        id: detect
+        run: |
+          if [ -f "mod/build.gradle" ]; then
+            echo "dir=mod" >> "$GITHUB_OUTPUT"
+          elif [ -f "build.gradle" ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          else
+            echo "ERROR: Could not find build.gradle in repo root or ./mod!"
+            exit 1
+          fi
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Inspect remapped MC 1.6.4 + BTW CE 3.1.1 bytecode
+        working-directory: ${{ steps.detect.outputs.dir }}
+        continue-on-error: true
+        run: gradle inspectBytecode --no-daemon --stacktrace
+
+      - name: Build mod JAR and verify refmap
+        working-directory: ${{ steps.detect.outputs.dir }}
+        run: gradle build --no-daemon --stacktrace
+
+      - name: Locate built JAR and verify moderncontrols.refmap.json
+        id: verify_jar
+        working-directory: ${{ steps.detect.outputs.dir }}
+        run: |
+          echo "=== build/libs contents ==="
+          ls -la build/libs
+          JAR_FILE=$(find build/libs -maxdepth 1 -name "*.jar" ! -name "*-sources.jar" ! -name "*-dev.jar" | head -n 1)
+          if [ -z "$JAR_FILE" ]; then
+            echo "ERROR: No final mod JAR found in build/libs!"
+            exit 1
+          fi
+          echo "Found JAR: $JAR_FILE"
+          unzip -l "$JAR_FILE" | grep -q "moderncontrols.refmap.json" || {
+            echo "ERROR: moderncontrols.refmap.json is missing from $JAR_FILE!"
+            exit 1
+          }
+          echo "=== moderncontrols.refmap.json ==="
+          unzip -p "$JAR_FILE" moderncontrols.refmap.json
+          echo ""
+          if [ "${{ steps.detect.outputs.dir }}" = "." ]; then
+            echo "jar_path=$JAR_FILE" >> "$GITHUB_OUTPUT"
+          else
+            echo "jar_path=${{ steps.detect.outputs.dir }}/$JAR_FILE" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload mod JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: moderncontrols-1.6.4-btw-jar
+          path: ${{ steps.verify_jar.outputs.jar_path }}
+          if-no-files-found: error
+
+      - name: Create or update GitHub Release with JAR
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && format('Modern Controls UI {0}', github.ref_name) || 'Modern Controls UI (Latest Build)' }}
+          generate_release_notes: true
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: ${{ steps.verify_jar.outputs.jar_path }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -54,7 +54,7 @@ export const ModSourceExplorer: React.FC<Props> = ({ onDownloadZip }) => {
             Dự án Gradle + Legacy Fabric Loom hoàn chỉnh (JDK 17 · BTW CE 3.1.1)
           </div>
           <p className="text-xs text-slate-400 leading-relaxed max-w-3xl">
-            Gói mã nguồn gồm đủ <span className="font-mono text-slate-200">{MOD_PROJECT_FILES.length} tệp</span> trong thư mục <span className="font-mono text-slate-200">/mod</span>: cấu hình Gradle 8.10.2, 5 Mixin chuẩn MCP <span className="font-mono text-slate-200">net.minecraft.src.*</span>, task <span className="font-mono text-slate-200">inspectBytecode</span> kiểm tra descriptor bằng <span className="font-mono text-slate-200">javap</span>, cổng <span className="font-mono text-slate-200">verifyRefmap</span> xác minh <span className="font-mono text-slate-200">moderncontrols.refmap.json</span> và workflow <span className="font-mono text-slate-200">.github/workflows/build.yml</span> tự động tạo GitHub Release.
+            Workflow <span className="font-mono text-slate-200">.github/workflows/build.yml</span> đã đặt sẵn ở <span className="font-mono text-slate-200">thư mục gốc repo</span> (tự nhận diện cả <span className="font-mono text-slate-200">mod/build.gradle</span> lẫn giải nén trực tiếp), tự chạy mỗi khi <span className="font-mono text-slate-200">push</span> mọi nhánh hoặc bấm <span className="font-mono text-slate-200">Run workflow</span>, biên dịch JDK 17, xác minh <span className="font-mono text-slate-200">moderncontrols.refmap.json</span> và tạo GitHub Release đính kèm tệp <span className="font-mono text-slate-200">.jar</span>.
           </p>
         </div>
 
