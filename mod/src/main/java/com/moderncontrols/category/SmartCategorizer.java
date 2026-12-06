@@ -83,8 +83,11 @@ public final class SmartCategorizer {
          * Resolves translated display name dynamically on every render call (never statically cached).
          */
         public String resolveDisplayName() {
-            if (langKey != null && StatCollector.func_94522_b(langKey)) {
-                return StatCollector.translateToLocal(langKey);
+            if (langKey != null) {
+                String translated = StatCollector.translateToLocal(langKey);
+                if (translated != null && !translated.equals(langKey)) {
+                    return translated;
+                }
             }
             return fallbackDisplayName;
         }

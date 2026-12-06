@@ -7,7 +7,6 @@ import net.minecraft.src.GameSettings;
 import net.minecraft.src.GuiButton;
 import net.minecraft.src.GuiScreen;
 import net.minecraft.src.GuiTextField;
-import net.minecraft.src.I18n;
 import net.minecraft.src.KeyBinding;
 import net.minecraft.src.StatCollector;
 import org.lwjgl.input.Keyboard;
@@ -23,7 +22,7 @@ import java.util.TreeMap;
 
 /**
  * Modern scrollable, searchable, mod-categorized Controls GUI replacing vanilla GuiControls.
- * All UI strings are resolved dynamically via I18n / StatCollector during rendering (never statically cached)
+ * All UI strings are resolved dynamically via StatCollector during rendering (never statically cached)
  * so switching game language updates the interface immediately.
  */
 public class GuiModernControls extends GuiScreen {
@@ -47,6 +46,10 @@ public class GuiModernControls extends GuiScreen {
     final GameSettings options;
 
     private GuiTextField searchField;
+    private int searchX = 0;
+    private int searchY = 26;
+    private int searchW = 140;
+
     private GuiControlsListSlot listSlot;
     private GuiButton filterButton;
     private GuiButton sprintModeButton;
@@ -78,11 +81,15 @@ public class GuiModernControls extends GuiScreen {
         int controlWidth = Math.min(this.width - 24, 340);
         int leftEdge = (this.width - controlWidth) / 2;
 
-        int searchWidth = Math.max(96, controlWidth - 196);
         int filterWidth = 92;
         int sprintWidth = 96;
+        int searchWidth = Math.max(96, controlWidth - filterWidth - sprintWidth - 8);
 
-        this.searchField = new GuiTextField(this.fontRenderer, leftEdge, headerTop, searchWidth, 18);
+        this.searchX = leftEdge;
+        this.searchY = headerTop;
+        this.searchW = searchWidth;
+
+        this.searchField = new GuiTextField(this.fontRenderer, this.searchX, this.searchY, this.searchW, 18);
         this.searchField.setMaxStringLength(64);
         this.searchField.setText(this.lastSearchQuery);
         this.searchField.setFocused(false);
@@ -120,7 +127,7 @@ public class GuiModernControls extends GuiScreen {
         this.refreshDynamicLabels();
     }
 
-    private void persistSettings() {
+    void persistSettings() {
         if (this.options != null) {
             this.options.saveOptions();
         }
@@ -153,7 +160,7 @@ public class GuiModernControls extends GuiScreen {
         }
 
         if (this.doneButton != null) {
-            this.doneButton.displayString = I18n.getString("gui.done");
+            this.doneButton.displayString = translate("gui.done", "Done");
         }
     }
 
@@ -235,7 +242,6 @@ public class GuiModernControls extends GuiScreen {
             List<KeyBinding> keys = entry.getValue();
             if (keys.isEmpty()) continue;
 
-            // Keep hotbar 1..9 and vanilla movement in natural order; sort third-party mod keys cleanly
             if (cat.tier == SmartCategorizer.TIER_MOD) {
                 Collections.sort(keys, new Comparator<KeyBinding>() {
                     @Override
@@ -273,10 +279,7 @@ public class GuiModernControls extends GuiScreen {
         if (kb == null || kb.keyDescription == null) {
             return "";
         }
-        if (StatCollector.func_94522_b(kb.keyDescription)) {
-            return StatCollector.translateToLocal(kb.keyDescription);
-        }
-        return kb.keyDescription;
+        return translate(kb.keyDescription, kb.keyDescription);
     }
 
     public static String getKeyDisplayLabel(int keyCode) {
@@ -287,8 +290,12 @@ public class GuiModernControls extends GuiScreen {
     }
 
     public static String translate(String key, String fallback) {
-        if (StatCollector.func_94522_b(key)) {
-            return StatCollector.translateToLocal(key);
+        if (key == null) {
+            return fallback;
+        }
+        String translated = StatCollector.translateToLocal(key);
+        if (translated != null && !translated.equals(key)) {
+            return translated;
         }
         return fallback;
     }
@@ -394,16 +401,16 @@ public class GuiModernControls extends GuiScreen {
         }
 
         // Dynamic localized title (never cached)
-        String title = I18n.getString("controls.title");
+        String title = translate("controls.title", "Controls");
         this.drawCenteredString(this.fontRenderer, title, this.width / 2, 10, 0xFFFFFF);
 
         if (this.searchField != null) {
             this.searchField.drawTextBox();
             if (this.searchField.getText().isEmpty() && !this.searchField.isFocused()) {
                 String placeholder = translate("moderncontrols.search.placeholder", "Search keys, mods...");
-                int maxW = this.searchField.getWidth() - 8;
+                int maxW = Math.max(20, this.searchW - 8);
                 String clipped = this.fontRenderer.trimStringToWidth(placeholder, maxW);
-                this.fontRenderer.drawStringWithShadow(clipped, this.searchField.xPos + 4, this.searchField.yPos + 5, 0x808080);
+                this.fontRenderer.drawStringWithShadow(clipped, this.searchX + 4, this.searchY + 5, 0x808080);
             }
         }
 

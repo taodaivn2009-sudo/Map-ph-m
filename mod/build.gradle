@@ -45,7 +45,14 @@ repositories {
     if (!extraUrls.isEmpty()) {
         extraUrls.split(',').each { rawUrl ->
             def u = rawUrl.trim()
-            if (u.startsWith('http://') || u.startsWith('https://')) {
+            if ((u.startsWith('http://') || u.startsWith('https://'))
+                && !u.contains('%')
+                && !u.contains('$')
+                && !u.contains('{')
+                && !u.contains('}')
+                && !u.endsWith('.jar')
+                && !u.endsWith('.zip')
+                && !u.endsWith('.json')) {
                 maven { url = u }
             }
         }

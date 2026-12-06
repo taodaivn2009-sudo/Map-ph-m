@@ -11,6 +11,9 @@ import net.minecraft.src.ScaledResolution;
 import net.minecraft.src.Tessellator;
 import org.lwjgl.opengl.GL11;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Custom scrollable list rendered with fixed-function OpenGL 1.5/2.1 calls only,
  * fully safe on GL4ES / ARM Mali GPUs (no shaders, ScaledResolution glScissor in try/finally,
@@ -37,6 +40,37 @@ public class GuiControlsListSlot extends GuiSlot {
         }
     }
 
+    private static final class SizedGuiButton extends GuiButton {
+        SizedGuiButton(int id, int x, int y, int width, int height, String text) {
+            super(id, x, y, width, height, text);
+        }
+
+        void setBounds(int x, int y, int w, int h) {
+            this.xPosition = x;
+            this.yPosition = y;
+            this.width = w;
+            this.height = h;
+        }
+    }
+
+    private static final class RenderedRowHitbox {
+        final KeyBinding binding;
+        final int yTop;
+        final int bindX;
+        final int bindW;
+        final int resetX;
+        final int resetW;
+
+        RenderedRowHitbox(KeyBinding binding, int yTop, int bindX, int bindW, int resetX, int resetW) {
+            this.binding = binding;
+            this.yTop = yTop;
+            this.bindX = bindX;
+            this.bindW = bindW;
+            this.resetX = resetX;
+            this.resetW = resetW;
+        }
+    }
+
     private static final int COLOR_WHITE = 0xFFFFFF;
     private static final int COLOR_CATEGORY = 0xFFFFFF;
     private static final int COLOR_CONFLICT = 0xFFFF5555;
@@ -49,9 +83,9 @@ public class GuiControlsListSlot extends GuiSlot {
     private final int bottomY;
     private final int slotHeightVal;
 
-    // Reusable GuiButton instances (avoids per-frame allocation)
-    private final GuiButton bindButton = new GuiButton(0, 0, 0, 78, 20, "");
-    private final GuiButton resetButton = new GuiButton(1, 0, 0, 50, 20, "");
+    private final SizedGuiButton bindButton = new SizedGuiButton(0, 0, 0, 78, 20, "");
+    private final SizedGuiButton resetButton = new SizedGuiButton(1, 0, 0, 50, 20, "");
+    private final List<RenderedRowHitbox> renderedHitboxes = new ArrayList<RenderedRowHitbox>();
 
     private int lastMouseX = -1;
     private int lastMouseY = -1;
@@ -81,7 +115,7 @@ public class GuiControlsListSlot extends GuiSlot {
 
     @Override
     protected void elementClicked(int slotIndex, boolean isDoubleClick) {
-        // Button clicks are handled precisely inside handleRowMouseClick()
+        // Precise button hit-testing is handled inside handleRowMouseClick()
     }
 
     @Override
@@ -108,14 +142,10 @@ public class GuiControlsListSlot extends GuiSlot {
     }
 
     @Override
-    protected int getScrollBarX() {
-        return this.getRowLeft() + this.getRowWidth() + 6;
-    }
-
-    @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         this.lastMouseX = mouseX;
         this.lastMouseY = mouseY;
+        this.renderedHitboxes.clear();
 
         ScaledResolution sr = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
         int scale = sr.getScaleFactor();
@@ -163,6 +193,8 @@ public class GuiControlsListSlot extends GuiSlot {
         int bindX = resetX - gap - bindW;
         int maxLabelW = Math.max(40, bindX - rowLeft - 6);
 
+        this.renderedHitboxes.add(new RenderedRowHitbox(kb, yPos, bindX, bindW, resetX, resetW));
+
         // Left-aligned action label with ellipsis truncation so text never overlaps buttons
         String actionLabel = GuiModernControls.getActionDisplayName(kb);
         String clippedLabel = trimWithEllipsis(fr, actionLabel, maxLabelW);
@@ -172,11 +204,10 @@ public class GuiControlsListSlot extends GuiSlot {
         boolean isWaiting = (this.parent.activeBinding == kb);
         boolean isConflict = !isWaiting && this.parent.isConflicting(kb);
 
-        this.bindButton.xPosition = bindX;
-        this.bindButton.yPosition = yPos;
-        this.bindButton.width = bindW;
-        this.bindButton.height = 20;
+        this.bindButton.setBounds(bindX, yPos, bindW, 20);
         this.bindButton.enabled = true;
+        this.bindButton.displayString = "";
+        this.bindButton.drawButton(this.mc, this.lastMouseX, this.lastMouseY);
 
         String rawKeyText;
         if (isWaiting) {
@@ -185,8 +216,6 @@ public class GuiControlsListSlot extends GuiSlot {
             String baseName = GuiModernControls.getKeyDisplayLabel(kb.keyCode);
             rawKeyText = isConflict ? ("! " + baseName) : baseName;
         }
-        this.bindButton.displayString = "";
-        this.bindButton.drawButton(this.mc, this.lastMouseX, this.lastMouseY);
 
         int keyTextColor = isWaiting ? COLOR_WAITING : (isConflict ? COLOR_CONFLICT : 0xE0E0E0);
         String clippedKey = trimWithEllipsis(fr, rawKeyText, bindW - 8);
@@ -194,10 +223,7 @@ public class GuiControlsListSlot extends GuiSlot {
         fr.drawStringWithShadow(clippedKey, keyTextX, yPos + 6, keyTextColor);
 
         // Reset button (disabled when key matches default)
-        this.resetButton.xPosition = resetX;
-        this.resetButton.yPosition = yPos;
-        this.resetButton.width = resetW;
-        this.resetButton.height = 20;
+        this.resetButton.setBounds(resetX, yPos, resetW, 20);
         this.resetButton.enabled = !KeyBindingDefaults.isDefault(kb);
         this.resetButton.displayString = trimWithEllipsis(
             fr,
@@ -215,54 +241,30 @@ public class GuiControlsListSlot extends GuiSlot {
             return false;
         }
 
-        int rowLeft = this.getRowLeft();
-        int rowWidth = this.getRowWidth();
-        if (mouseX < rowLeft || mouseX > rowLeft + rowWidth) {
-            return false;
-        }
-
-        int relativeY = mouseY - this.topY - 4 + this.getAmountScrolled();
-        int slotIndex = relativeY / this.slotHeightVal;
-        if (slotIndex < 0 || slotIndex >= this.parent.visibleEntries.size()) {
-            return false;
-        }
-
-        ListEntry entry = this.parent.visibleEntries.get(slotIndex);
-        if (entry.isCategory || entry.keyBinding == null) {
-            return false;
-        }
-
-        int resetW = 50;
-        int bindW = Math.min(88, Math.max(66, rowWidth / 4));
-        int gap = 4;
-        int resetX = rowLeft + rowWidth - resetW;
-        int bindX = resetX - gap - bindW;
-
-        int slotTopY = this.topY + 4 + (slotIndex * this.slotHeightVal) - this.getAmountScrolled();
-        if (mouseY < slotTopY || mouseY > slotTopY + 20) {
-            return false;
-        }
-
-        KeyBinding kb = entry.keyBinding;
-
-        // Clicked Keybind button -> enter capture mode
-        if (mouseX >= bindX && mouseX <= bindX + bindW) {
-            this.parent.activeBinding = kb;
-            this.mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
-            return true;
-        }
-
-        // Clicked Reset button -> restore default if enabled
-        if (mouseX >= resetX && mouseX <= resetX + resetW) {
-            if (!KeyBindingDefaults.isDefault(kb)) {
-                KeyBindingDefaults.reset(kb);
-                this.parent.options.saveOptions();
-                KeyBinding.resetKeyBindingArrayAndHash();
-                this.parent.rebuildEntries();
-                this.parent.refreshDynamicLabels();
-                this.mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
+        for (int i = 0; i < this.renderedHitboxes.size(); i++) {
+            RenderedRowHitbox row = this.renderedHitboxes.get(i);
+            if (mouseY < row.yTop || mouseY > row.yTop + 20) {
+                continue;
             }
-            return true;
+
+            // Clicked Keybind button -> enter capture mode
+            if (mouseX >= row.bindX && mouseX <= row.bindX + row.bindW) {
+                this.parent.activeBinding = row.binding;
+                this.mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
+                return true;
+            }
+
+            // Clicked Reset button -> restore default if enabled
+            if (mouseX >= row.resetX && mouseX <= row.resetX + row.resetW) {
+                if (!KeyBindingDefaults.isDefault(row.binding)) {
+                    KeyBindingDefaults.reset(row.binding);
+                    this.parent.persistSettings();
+                    this.parent.rebuildEntries();
+                    this.parent.refreshDynamicLabels();
+                    this.mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
+                }
+                return true;
+            }
         }
 
         return false;
