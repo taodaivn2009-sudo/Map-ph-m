@@ -1,6 +1,6 @@
 plugins {
-    id 'fabric-loom' version "${project.loom_version}"
-    id 'legacy-looming' version "${project.legacy_looming_version}"
+    id 'fabric-loom' version '1.8-SNAPSHOT'
+    id 'legacy-looming' version '1.8-SNAPSHOT'
     id 'maven-publish'
 }
 
@@ -13,12 +13,12 @@ base {
 
 repositories {
     maven {
-        name = 'Legacy Fabric'
-        url = 'https://maven.legacyfabric.net/'
+        name = 'Fabric'
+        url = 'https://maven.fabricmc.net/'
     }
     maven {
-        name = 'BTW Community'
-        url = 'https://maven.btwce.com/'
+        name = 'Legacy Fabric'
+        url = 'https://repo.legacyfabric.net/repository/legacyfabric/'
     }
     maven {
         name = 'JitPack'

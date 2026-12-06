@@ -49,6 +49,18 @@ jobs:
         working-directory: ${{ steps.detect.outputs.dir }}
         run: gradle build --no-daemon --stacktrace
 
+      - name: Diagnostic upstream BTW CE Gradle config (on failure only)
+        if: failure()
+        run: |
+          echo "=== BTW-Addon-Example build.gradle ==="
+          curl -fsSL https://raw.githubusercontent.com/BTW-Community/BTW-Addon-Example/main/build.gradle || \
+          curl -fsSL https://raw.githubusercontent.com/BTW-Community/BTW-Addon-Example/master/build.gradle || true
+          echo "=== BTW-Addon-Example gradle.properties ==="
+          curl -fsSL https://raw.githubusercontent.com/BTW-Community/BTW-Addon-Example/main/gradle.properties || \
+          curl -fsSL https://raw.githubusercontent.com/BTW-Community/BTW-Addon-Example/master/gradle.properties || true
+          echo "=== BTW-Public latest releases ==="
+          curl -fsSL "https://api.github.com/repos/BTW-Community/BTW-Public/releases?per_page=5" | grep -E '"tag_name"|"name"' || true
+
       - name: Locate built JAR and verify moderncontrols.refmap.json
         id: verify_jar
         working-directory: ${{ steps.detect.outputs.dir }}
