@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "moderncontrols",
+  "version": "${version}",
+  "name": "Modern Controls UI",
+  "description": "Modern scrollable, searchable, mod-categorized Controls UI with Sprint key (Hold/Toggle, BTW CE 3.1.1 safe) and remappable Hotbar 1-9 keys for Minecraft 1.6.4.",
+  "authors": [
+    "Modern Controls Team"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.moderncontrols.ModernControlsMod"
+    ]
+  },
+  "mixins": [
+    "moderncontrols.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.14.0",
+    "minecraft": "1.6.4"
+  },
+  "suggests": {
+    "btw": ">=3.1.1"
+  }
+}

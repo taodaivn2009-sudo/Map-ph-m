@@ -1,0 +1,32 @@
+# Modern Controls UI - Tiếng Việt (vi_VN)
+
+# Nhóm phím
+key.categories.movement=Di chuyển
+key.categories.gameplay=Chiến đấu & Tương tác
+key.categories.inventory=Túi đồ & Hotbar
+key.categories.multiplayer=Nhiều người chơi
+key.categories.btw=Better Than Wolves
+key.categories.misc=Khác
+
+# Phím mới mở khóa
+key.sprint=Chạy nhanh
+key.hotbar.1=Ô thanh công cụ 1
+key.hotbar.2=Ô thanh công cụ 2
+key.hotbar.3=Ô thanh công cụ 3
+key.hotbar.4=Ô thanh công cụ 4
+key.hotbar.5=Ô thanh công cụ 5
+key.hotbar.6=Ô thanh công cụ 6
+key.hotbar.7=Ô thanh công cụ 7
+key.hotbar.8=Ô thanh công cụ 8
+key.hotbar.9=Ô thanh công cụ 9
+
+# Giao diện GuiModernControls
+moderncontrols.search.placeholder=Tìm phím, mod...
+moderncontrols.filter.all=Lọc: Tất cả
+moderncontrols.filter.conflicts=Lọc: Trùng phím
+moderncontrols.filter.unbound=Lọc: Chưa gán
+moderncontrols.sprint.hold=Chạy: Giữ
+moderncontrols.sprint.toggle=Chạy: Bật-Tắt
+moderncontrols.reset=Đặt lại
+moderncontrols.resetAll=Đặt lại tất cả
+moderncontrols.key.none=Không gán

@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #0b1120;
+    color: #f1f5f9;
+  }
+
+  button,
+  a,
+  input,
+  select {
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+/* Authentic Minecraft 1.6.4 dirt/stone GUI surface pattern for the live GuiModernControls simulator */
+.mc-dirt-bg {
+  background-color: #211812;
+  background-image:
+    linear-gradient(rgba(12, 10, 9, 0.72), rgba(12, 10, 9, 0.78)),
+    repeating-conic-gradient(#3b2a1e 0% 25%, #2f2118 0% 50%);
+  background-size: 100% 100%, 16px 16px;
+}
+
+.mc-slot-bg {
+  background-color: #14100d;
+  background-image:
+    linear-gradient(rgba(8, 7, 6, 0.84), rgba(8, 7, 6, 0.84)),
+    repeating-conic-gradient(#291e16 0% 25%, #201711 0% 50%);
+  background-size: 100% 100%, 16px 16px;
+}
+
+.mc-btn {
+  background: linear-gradient(180deg, #7e7e7e 0%, #6b6b6b 100%);
+  border: 2px solid #1a1a1a;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.24),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+  color: #f4f4f4;
+  text-shadow: 1px 1px 0 #1f1f1f;
+}
+
+.mc-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #7c89b8 0%, #6370a1 100%);
+  color: #ffffa0;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.4);
+}
+
+.mc-btn:disabled {
+  background: #3d3d3d;
+  color: #8c8c8c;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.08);
+  text-shadow: none;
+  cursor: not-allowed;
+}
+
+.mc-input {
+  background-color: #080808;
+  border: 2px solid #8a8a8a;
+  color: #f4f4f4;
+}
+
+.mc-input:focus {
+  border-color: #e2e8f0;
+  outline: none;
+}
+
+/* Subtle dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}

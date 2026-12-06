@@ -1,0 +1,143 @@
+plugins {
+    id 'fabric-loom' version "${project.loom_version}"
+    id 'legacy-looming' version "${project.legacy_looming_version}"
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    maven {
+        name = 'Legacy Fabric'
+        url = 'https://maven.legacyfabric.net/'
+    }
+    maven {
+        name = 'BTW Community'
+        url = 'https://maven.btwce.com/'
+    }
+    maven {
+        name = 'JitPack'
+        url = 'https://jitpack.io'
+    }
+    mavenCentral()
+}
+
+loom {
+    // Client-only mod with mandatory Mixin refmap generation
+    mixin {
+        defaultRefmapName = 'moderncontrols.refmap.json'
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+
+    // Better Than Wolves CE 3.1.1 MCP mappings (net.minecraft.src.*)
+    mappings "com.github.BTW-Community:BTW-Public:${project.btw_mappings_version}:mappings@zip"
+
+    // Legacy Fabric Loader
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+    // Better Than Wolves Community Edition 3.1.1 (compile & dev runtime compatibility)
+    modImplementation "com.github.BTW-Community:BTW-Public:${project.btw_version}"
+}
+
+java {
+    // Compiled using JDK 17, emitting Java 8 bytecode for maximum launcher & PojavLauncher/GL4ES compatibility
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = 'UTF-8'
+    it.options.release = 8
+}
+
+processResources {
+    inputs.property 'version', project.version
+
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+jar {
+    from('LICENSE') {
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
+}
+
+/**
+ * Diagnostic task: inspects remapped Minecraft 1.6.4 + BTW CE 3.1.1 classes using javap
+ * to verify GameSettings, KeyBinding, GuiControls, GuiOptions, GuiSlot, GuiTextField,
+ * EntityPlayerSP, Minecraft, and GuiContainer signatures before compiling Mixins.
+ */
+tasks.register('inspectBytecode') {
+    group = 'verification'
+    description = 'Runs javap against remapped MC 1.6.4 + BTW CE 3.1.1 classes to verify descriptors.'
+    doLast {
+        def mcJar = configurations.compileClasspath.find {
+            it.name.contains('minecraft') && it.name.endsWith('.jar')
+        }
+        if (mcJar == null) {
+            logger.warn('Could not locate remapped Minecraft jar on compileClasspath.')
+            return
+        }
+        def targets = [
+            'net.minecraft.src.GameSettings',
+            'net.minecraft.src.KeyBinding',
+            'net.minecraft.src.GuiControls',
+            'net.minecraft.src.GuiOptions',
+            'net.minecraft.src.GuiSlot',
+            'net.minecraft.src.GuiTextField',
+            'net.minecraft.src.EntityPlayerSP',
+            'net.minecraft.src.Minecraft',
+            'net.minecraft.src.GuiContainer'
+        ]
+        targets.each { cls ->
+            println "=== javap -p -s ${cls} ==="
+            exec {
+                commandLine 'javap', '-cp', mcJar.absolutePath, '-p', '-s', cls
+                ignoreExitValue = true
+            }
+        }
+    }
+}
+
+/**
+ * Build gate: fails the build if moderncontrols.refmap.json was not generated or packaged into the remapped JAR.
+ */
+tasks.register('verifyRefmap') {
+    group = 'verification'
+    description = 'Verifies moderncontrols.refmap.json is present and non-empty inside the final remapped JAR.'
+    dependsOn tasks.named('remapJar')
+    doLast {
+        def outputJar = tasks.named('remapJar').get().archiveFile.get().asFile
+        if (!outputJar.exists()) {
+            throw new GradleException("Remapped JAR not found at ${outputJar.absolutePath}")
+        }
+        def zip = new java.util.zip.ZipFile(outputJar)
+        try {
+            def entry = zip.getEntry('moderncontrols.refmap.json')
+            if (entry == null) {
+                throw new GradleException("FATAL: moderncontrols.refmap.json is missing from ${outputJar.name}!")
+            }
+            def content = zip.getInputStream(entry).getText('UTF-8').trim()
+            if (content.isEmpty() || !content.contains('mappings')) {
+                throw new GradleException("FATAL: moderncontrols.refmap.json in ${outputJar.name} is empty or invalid!")
+            }
+            logger.lifecycle("Verified moderncontrols.refmap.json (${content.length()} bytes) in ${outputJar.name}")
+        } finally {
+            zip.close()
+        }
+    }
+}
+
+tasks.named('build').configure {
+    finalizedBy tasks.named('verifyRefmap')
+}

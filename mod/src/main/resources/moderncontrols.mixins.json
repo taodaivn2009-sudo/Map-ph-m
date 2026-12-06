@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.moderncontrols.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "refmap": "moderncontrols.refmap.json",
+  "client": [
+    "GuiControlsAccessor",
+    "MixinEntityPlayerSP",
+    "MixinGameSettings",
+    "MixinGuiContainer",
+    "MixinMinecraft"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
